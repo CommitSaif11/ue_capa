@@ -68,14 +68,30 @@ deterministic. The LLM path is retained only for demonstration/comparison.
 
 ### 3a. LLM + RAG (evaluated, found unsuitable as the extraction engine)
 
-**Pipeline:** segment the log into named ASN.1 sections (`segmenter.py`) → embed
-each section with a `sentence-transformers` model (`all-MiniLM-L6-v2`, 384-dim) into
-a local Qdrant vector collection (`embed_store.py`) → retrieve the relevant
-section(s) by name or similarity (`retrieve.py`) → prompt an LLM (Groq,
-`llama-3.3-70b-versatile`) with the retrieved section text and a fixed output schema
-to extract structured fields (`extract_llm.py`).
+Two distinct things are described in this section — the historically evaluated RAG
+pipeline, and what's actually wired into the live app today. They share the same
+conclusion but are not the same code path.
 
-**Findings:**
+**(A) RAG approach — evaluated historically (§2), infrastructure retained as
+standalone scripts, not part of the live extraction path.** Pipeline: segment the
+log into named ASN.1 sections (`segmenter.py`) → embed each section with a
+`sentence-transformers` model (`all-MiniLM-L6-v2`, 384-dim) into a local Qdrant
+vector collection (`embed_store.py`) → retrieve the relevant section(s) by name or
+similarity (`retrieve.py`) → prompt an LLM. This is the Approach 2 evaluation from
+§2. `embed_store.py` and `retrieve.py` still exist in the repo and are runnable
+standalone (see §8, LLM path step 3), but nothing in the live app calls them at
+request time.
+
+**(B) Live LLM demonstration path — what's actually wired into the app**
+(`extract_llm.py`, used by `POST /run-upload-llm`; `extract_llm_unitwise.py`, used
+by `GET /compare/{sample}`): segment the log into sections directly
+(`segmenter.py`), then prompt Groq (`llama-3.3-70b-versatile`) with the segmented
+section text and a fixed output schema to extract structured fields. **This path
+does not call Qdrant or retrieval at runtime** — it goes straight from segmented
+text to the LLM call. It produces NR bands only.
+
+**Findings** (apply to both (A) and (B) — the failure is in the LLM extraction
+step, not in how the section text was obtained):
 
 - **Non-deterministic.** The same input log produces different output across
   repeated identical runs — disqualifying for a parser that must be reproducible and
@@ -91,9 +107,10 @@ to extract structured fields (`extract_llm.py`).
   text-extraction problem. As a result the LLM path cannot produce NR-CA or EN-DC
   combinations at all; it only ever produces NR bands.
 
-**Note:** RAG retrieval itself is sound and is used only for retrieval (finding the
-right section text) in this repo's LLM path — the extraction step is the LLM call,
-and that is the failure point, not the retrieval step.
+**Note:** the RAG retrieval infrastructure exists and was evaluated (§2), but the
+live LLM path in this repo (B, above) extracts directly from segmented sections
+without runtime retrieval. Either way, the LLM **extraction** step is the failure
+point, not retrieval.
 
 ### 3b. Deterministic (adopted — authoritative)
 
@@ -154,20 +171,26 @@ flowchart TD
     G --> H
     H --> I[Final structured JSON - zero loss]
 
-    C -->|LLM path - demonstration only| J[Embed sections]
-    J --> K[(Qdrant vector DB)]
-    K --> L[Retrieve relevant sections - RAG]
-    L --> M[Groq LLM extraction]
-    M --> N[Partial JSON - non-deterministic, lossy]
+    C -->|LLM path - demonstration only, live| M[Groq LLM extraction<br/>extract_llm.py / extract_llm_unitwise.py]
+    M --> N[Partial JSON - NR bands only,<br/>non-deterministic, lossy]
+
+    B -.-> J["RAG infra: embed sections<br/>(embed_store.py)"]
+    J -.-> K[(Qdrant vector DB)]
+    K -.-> L["retrieve.py - standalone,<br/>evaluated separately, NOT in live path"]
 
     style I fill:#dcfce7,stroke:#16a34a
     style N fill:#fef3c7,stroke:#d97706
+    style J fill:#f1f5f9,stroke:#94a3b8,stroke-dasharray: 5 5
+    style K fill:#f1f5f9,stroke:#94a3b8,stroke-dasharray: 5 5
+    style L fill:#f1f5f9,stroke:#94a3b8,stroke-dasharray: 5 5
 ```
 
 The deterministic path is the main line and produces the authoritative output. The
-LLM+RAG path is a parallel, independent comparison branch — it never feeds into the
-Assembler or the final JSON. RAG (embed/Qdrant/retrieve) is retrieval-only; the LLM
-call is what actually extracts fields, and it's the LLM call that fails.
+live LLM demonstration path (`extract_llm.py` / `extract_llm_unitwise.py`) segments
+the log directly and calls Groq — it never touches Qdrant at runtime, and it never
+feeds into the Assembler or the final JSON. The dashed nodes (RAG infra: embed →
+Qdrant → retrieve) are standalone scripts retained from the earlier RAG evaluation
+(§2, §3a) — they exist and are runnable, but are not called by the live LLM path.
 
 ### 5b. featureSetCombination resolution (the core join)
 
@@ -315,14 +338,42 @@ running first.
 
 ### LLM path (optional — demonstration only)
 
-Only needed if you want to exercise the LLM comparison toggle:
+Only needed if you want to exercise the LLM comparison toggle. This path is a
+demonstration/comparison baseline, not required for normal use of the parser.
+
+**1. Set your Groq API key:** copy `backend/.env.example` to `backend/.env` and fill
+in `GROQ_API_KEY` (get one at https://console.groq.com/keys).
+
+```bash
+cd backend
+cp .env.example .env   # PowerShell: Copy-Item .env.example .env
+# then edit .env and set GROQ_API_KEY
+```
+
+**2. Run the LLM extractor** — either standalone via CLI:
+
+```bash
+python -m src.extract_llm <path/to/log.txt>
+```
+
+or through the API/UI: start the API and frontend as above (§8 Backend/Frontend),
+then use the "LLM" parser toggle in Single Log mode, which calls
+`POST /run-upload-llm` (see §9). Neither of these calls needs Qdrant — both
+`src/extract_llm.py` (used by `/run-upload-llm`) and `src/extract_llm_unitwise.py`
+(used by `/compare/{sample}`) segment the log directly and call Groq; Qdrant is not
+in that request path.
+
+**3. (Optional) Qdrant / embedding — standalone retrieval demo only.** `src/embed_store.py`
+and `src/retrieve.py` implement RAG-style retrieval over embedded log sections, but
+they are **not wired into the live API endpoints above** — they're a separate,
+standalone demonstration of the retrieval half of the RAG pipeline described in §3a.
+To try them:
 
 ```bash
 docker run -p 6333:6333 qdrant/qdrant
+python -m src.embed_store <path/to/log.txt>   # build/update the ue_sections collection
+python -m src.retrieve --section supportedBandListNR   # query it directly
 ```
-
-Then set `GROQ_API_KEY` in `backend/.env`. This path is a demonstration/comparison
-baseline, not required for normal use of the parser.
 
 ## 9. API endpoints
 
