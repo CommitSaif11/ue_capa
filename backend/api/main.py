@@ -22,6 +22,7 @@ from pipeline_bridge import (
     run_diff,
     run_pipeline_live,
     run_pipeline_on_upload,
+    run_llm_on_upload,
     get_compare,
 )
 
@@ -108,6 +109,23 @@ async def endpoint_run_upload(file: UploadFile = File(...)):
     if result.get('error'):
         return JSONResponse(status_code=422, content=result)
     return result
+
+
+@app.post("/run-upload-llm")
+async def endpoint_run_upload_llm(file: UploadFile = File(...)):
+    if not file.filename or not file.filename.endswith('.txt'):
+        raise HTTPException(status_code=400, detail="Only .txt files accepted")
+    contents = await file.read()
+    if len(contents) == 0:
+        raise HTTPException(status_code=400, detail="Empty file")
+    try:
+        nr_bands = run_llm_on_upload(contents, file.filename)
+    except Exception as e:
+        raise HTTPException(status_code=503, detail=f"LLM path unavailable: {e}")
+    return {
+        "nrBands": nr_bands,
+        "note": "LLM+RAG extraction - NR bands only; provided for comparison. Not authoritative.",
+    }
 
 
 @app.post("/compare-upload")

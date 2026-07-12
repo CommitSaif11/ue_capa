@@ -141,6 +141,27 @@ def run_pipeline_on_upload(file_bytes, original_filename):
         shutil.rmtree(temp_dir, ignore_errors=True)
 
 
+def run_llm_on_upload(file_bytes, original_filename):
+    """Run the LLM (Groq + RAG) NR-bands-only extractor on an uploaded file.
+
+    Raises an exception on any failure (missing key, Qdrant/Groq unreachable,
+    no NR bands section, etc.) — caller is responsible for turning that into
+    an HTTP response.
+    """
+    _ensure_src_path()
+
+    temp_dir = Path(tempfile.mkdtemp(prefix='ue_cap_llm_'))
+    input_file = temp_dir / f'upload_{uuid.uuid4().hex[:8]}.txt'
+    input_file.write_bytes(file_bytes)
+
+    try:
+        from extract_llm import extract_llm_nr_bands
+        _clean_sys_path()
+        return extract_llm_nr_bands(str(input_file))
+    finally:
+        shutil.rmtree(temp_dir, ignore_errors=True)
+
+
 def get_compare(sample_name):
     """Return deterministic output and LLM output side by side."""
     _ensure_src_path()

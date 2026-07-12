@@ -99,14 +99,25 @@ def extract_nr_bands_llm(section_raw: str) -> list[dict]:
         return []
 
 
+def extract_llm_nr_bands(log_path: str) -> list[dict]:
+    """Segment a log file and run the LLM NR-band extractor on it.
+
+    Raises ValueError if no supportedBandListNR section is found.
+    """
+    sections = segment(log_path)
+    nr_raw = sections.get("supportedBandListNR", {}).get("raw", "")
+    if not nr_raw:
+        raise ValueError("No supportedBandListNR section found.")
+    return extract_nr_bands_llm(nr_raw)
+
+
 if __name__ == "__main__":
     if len(sys.argv) < 2:
         print("Usage: python -m src.extract_llm <file.txt>", file=sys.stderr)
         sys.exit(1)
-    sections = segment(sys.argv[1])
-    nr_raw = sections.get("supportedBandListNR", {}).get("raw", "")
-    if not nr_raw:
-        print("No supportedBandListNR section found.")
+    try:
+        bands = extract_llm_nr_bands(sys.argv[1])
+    except ValueError as e:
+        print(str(e))
         sys.exit(1)
-    bands = extract_nr_bands_llm(nr_raw)
     print(json.dumps(bands, indent=2))
