@@ -1,0 +1,51 @@
+# Python / backend
+__pycache__/
+*.pyc
+*.pyo
+backend/.venv/
+backend/venv/
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+
+# Secrets - CRITICAL
+.env
+backend/.env
+**/.env
+
+# Node / frontend
+node_modules/
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+*.log
+npm-debug.log*
+
+# Generated pipeline outputs (not source)
+backend/data/work/
+
+# Confidential sample data - do NOT push
+backend/data/inputs/
+backend/data/expected/
+
+# Scratch / debug scripts created during development
+backend/inspect*.py
+backend/probe*.py
+backend/verify*.py
+backend/analyze_*.py
+backend/test_qdrant.py
+backend/run_sample.py
+backend/endc_view.json
+**/*_scratch.py
+
+# Editor / OS / tooling
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+.claude/
+CONTEXT.md
+
+# uv
+uv.lock

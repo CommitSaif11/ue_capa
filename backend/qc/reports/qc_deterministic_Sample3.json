@@ -1,0 +1,487 @@
+{
+  "sample": "Sample3",
+  "verdict": "FAIL",
+  "total_leaf_paths_output": 43327,
+  "total_leaf_paths_golden": 48414,
+  "matched": 36409,
+  "expected_diffs": 4,
+  "unexpected_diffs": 14466,
+  "sections": {
+    "nrBands": {
+      "unexpected_diffs": 64,
+      "details": [
+        {
+          "path": "capabilitiesList[0].nrBands[0].extras.txDiversity-r16",
+          "output": null,
+          "golden": ""
+        },
+        {
+          "path": "capabilitiesList[0].nrBands[0].extras.ue-PowerClass-v1610",
+          "output": null,
+          "golden": ""
+        },
+        {
+          "path": "capabilitiesList[0].nrBands[0].extras.v16c0_pusch-RepetitionTypeA-v16c0",
+          "output": null,
+          "golden": "supported"
+        },
+        {
+          "path": "capabilitiesList[0].nrBands[10].extras.txDiversity-r16",
+          "output": null,
+          "golden": ""
+        },
+        {
+          "path": "capabilitiesList[0].nrBands[10].extras.ue-PowerClass-v1610",
+          "output": null,
+          "golden": ""
+        },
+        {
+          "path": "capabilitiesList[0].nrBands[10].extras.v16c0_pusch-RepetitionTypeA-v16c0",
+          "output": null,
+          "golden": ""
+        },
+        {
+          "path": "capabilitiesList[0].nrBands[11].extras.txDiversity-r16",
+          "output": null,
+          "golden": "supported"
+        },
+        {
+          "path": "capabilitiesList[0].nrBands[11].extras.ue-PowerClass-v1610",
+          "output": null,
+          "golden": "pc1dot5"
+        },
+        {
+          "path": "capabilitiesList[0].nrBands[11].extras.v16c0_pusch-RepetitionTypeA-v16c0",
+          "output": null,
+          "golden": ""
+        },
+        {
+          "path": "capabilitiesList[0].nrBands[11].maxUplinkDutyCycle",
+          "output": 50,
+          "golden": null
+        }
+      ]
+    },
+    "nrca": {
+      "unexpected_diffs": 9291,
+      "details": [
+        {
+          "path": "capabilitiesList[0].nrca[0].components[0].band",
+          "output": 71,
+          "golden": 41
+        },
+        {
+          "path": "capabilitiesList[0].nrca[0].components[0].bw90mhzSupported",
+          "output": null,
+          "golden": true
+        },
+        {
+          "path": "capabilitiesList[0].nrca[0].components[0].bwClassDl",
+          "output": "A",
+          "golden": "C"
+        },
+        {
+          "path": "capabilitiesList[0].nrca[0].components[0].maxBwDl.value",
+          "output": 20,
+          "golden": 100
+        },
+        {
+          "path": "capabilitiesList[0].nrca[0].components[0].maxBwUl.value",
+          "output": 20,
+          "golden": 100
+        },
+        {
+          "path": "capabilitiesList[0].nrca[0].components[0].maxScs",
+          "output": 15,
+          "golden": 30
+        },
+        {
+          "path": "capabilitiesList[0].nrca[0].components[0].mimoDl.value",
+          "output": 2,
+          "golden": 4
+        },
+        {
+          "path": "capabilitiesList[0].nrca[0].components[1].band",
+          "output": 71,
+          "golden": 25
+        },
+        {
+          "path": "capabilitiesList[0].nrca[0].components[1].bwClassUl",
+          "output": null,
+          "golden": "A"
+        },
+        {
+          "path": "capabilitiesList[0].nrca[0].components[1].maxBwDl.value",
+          "output": 20,
+          "golden": 30
+        }
+      ]
+    },
+    "logType": {
+      "unexpected_diffs": 0,
+      "details": []
+    },
+    "ueCapFilters": {
+      "unexpected_diffs": 83,
+      "details": [
+        {
+          "path": "capabilitiesList[0].ueCapFilters[1].lteBands[0].band",
+          "output": 1,
+          "golden": null
+        },
+        {
+          "path": "capabilitiesList[0].ueCapFilters[1].lteBands[10].band",
+          "output": 20,
+          "golden": null
+        },
+        {
+          "path": "capabilitiesList[0].ueCapFilters[1].lteBands[11].band",
+          "output": 25,
+          "golden": null
+        },
+        {
+          "path": "capabilitiesList[0].ueCapFilters[1].lteBands[12].band",
+          "output": 28,
+          "golden": null
+        },
+        {
+          "path": "capabilitiesList[0].ueCapFilters[1].lteBands[13].band",
+          "output": 30,
+          "golden": null
+        },
+        {
+          "path": "capabilitiesList[0].ueCapFilters[1].lteBands[14].band",
+          "output": 38,
+          "golden": null
+        },
+        {
+          "path": "capabilitiesList[0].ueCapFilters[1].lteBands[15].band",
+          "output": 40,
+          "golden": null
+        },
+        {
+          "path": "capabilitiesList[0].ueCapFilters[1].lteBands[16].band",
+          "output": 41,
+          "golden": null
+        },
+        {
+          "path": "capabilitiesList[0].ueCapFilters[1].lteBands[17].band",
+          "output": 48,
+          "golden": null
+        },
+        {
+          "path": "capabilitiesList[0].ueCapFilters[1].lteBands[18].band",
+          "output": 66,
+          "golden": null
+        }
+      ]
+    },
+    "ratCapabilities": {
+      "unexpected_diffs": 0,
+      "details": []
+    },
+    "metadata": {
+      "unexpected_diffs": 0,
+      "details": []
+    },
+    "MRDC_IEComponents": {
+      "unexpected_diffs": 390,
+      "details": [
+        {
+          "path": "capabilitiesList[0].MRDC_IEComponents.nonCriticalExtension[0].key",
+          "output": null,
+          "golden": "nonCriticalExtension.receivedFilters.capabilityRequestFilterCommon.uplinkTxSwitchRequest-r16"
+        },
+        {
+          "path": "capabilitiesList[0].MRDC_IEComponents.nonCriticalExtension[0].value",
+          "output": null,
+          "golden": "true"
+        },
+        {
+          "path": "capabilitiesList[0].MRDC_IEComponents.rf-ParametersMRDC[1000].key",
+          "output": null,
+          "golden": "rf-ParametersMRDC.supportedBandCombinationList-v1630[141]"
+        },
+        {
+          "path": "capabilitiesList[0].MRDC_IEComponents.rf-ParametersMRDC[1000].value",
+          "output": null,
+          "golden": ""
+        },
+        {
+          "path": "capabilitiesList[0].MRDC_IEComponents.rf-ParametersMRDC[1001].key",
+          "output": null,
+          "golden": "rf-ParametersMRDC.supportedBandCombinationList-v1630[142]"
+        },
+        {
+          "path": "capabilitiesList[0].MRDC_IEComponents.rf-ParametersMRDC[1001].value",
+          "output": null,
+          "golden": ""
+        },
+        {
+          "path": "capabilitiesList[0].MRDC_IEComponents.rf-ParametersMRDC[1002].key",
+          "output": null,
+          "golden": "rf-ParametersMRDC.supportedBandCombinationList-v1630[143].mrdc-Parameters-v1630.maxUplinkDutyCycle-interBandENDC-FDD-TDD-PC2-r16.maxUplinkDutyCycle-FDD-TDD-EN-DC1-r16"
+        },
+        {
+          "path": "capabilitiesList[0].MRDC_IEComponents.rf-ParametersMRDC[1002].value",
+          "output": null,
+          "golden": "n50"
+        },
+        {
+          "path": "capabilitiesList[0].MRDC_IEComponents.rf-ParametersMRDC[1003].key",
+          "output": null,
+          "golden": "rf-ParametersMRDC.supportedBandCombinationList-v1630[143].mrdc-Parameters-v1630.maxUplinkDutyCycle-interBandENDC-FDD-TDD-PC2-r16.maxUplinkDutyCycle-FDD-TDD-EN-DC2-r16"
+        },
+        {
+          "path": "capabilitiesList[0].MRDC_IEComponents.rf-ParametersMRDC[1003].value",
+          "output": null,
+          "golden": "n50"
+        }
+      ]
+    },
+    "NR_IEComponents": {
+      "unexpected_diffs": 1211,
+      "details": [
+        {
+          "path": "capabilitiesList[0].NR_IEComponents.rf-Parameters[1660].key",
+          "output": "rf-Parameters.supportedBandCombinationList-v1630[0]",
+          "golden": "rf-Parameters.supportedBandCombinationList-UplinkTxSwitch-r16[0].bandCombination-r16.bandList[0].nr.bandNR"
+        },
+        {
+          "path": "capabilitiesList[0].NR_IEComponents.rf-Parameters[1660].value",
+          "output": "",
+          "golden": "25"
+        },
+        {
+          "path": "capabilitiesList[0].NR_IEComponents.rf-Parameters[1661].key",
+          "output": "rf-Parameters.supportedBandCombinationList-v1630[1]",
+          "golden": "rf-Parameters.supportedBandCombinationList-UplinkTxSwitch-r16[0].bandCombination-r16.bandList[0].nr.ca-BandwidthClassDL-NR"
+        },
+        {
+          "path": "capabilitiesList[0].NR_IEComponents.rf-Parameters[1661].value",
+          "output": "",
+          "golden": "a"
+        },
+        {
+          "path": "capabilitiesList[0].NR_IEComponents.rf-Parameters[1662].key",
+          "output": "rf-Parameters.supportedBandCombinationList-v1630[2]",
+          "golden": "rf-Parameters.supportedBandCombinationList-UplinkTxSwitch-r16[0].bandCombination-r16.bandList[0].nr.ca-BandwidthClassUL-NR"
+        },
+        {
+          "path": "capabilitiesList[0].NR_IEComponents.rf-Parameters[1662].value",
+          "output": "",
+          "golden": "a"
+        },
+        {
+          "path": "capabilitiesList[0].NR_IEComponents.rf-Parameters[1663].key",
+          "output": "rf-Parameters.supportedBandCombinationList-v1630[3]",
+          "golden": "rf-Parameters.supportedBandCombinationList-UplinkTxSwitch-r16[0].bandCombination-r16.bandList[1].nr.bandNR"
+        },
+        {
+          "path": "capabilitiesList[0].NR_IEComponents.rf-Parameters[1663].value",
+          "output": "",
+          "golden": "41"
+        },
+        {
+          "path": "capabilitiesList[0].NR_IEComponents.rf-Parameters[1664].key",
+          "output": "rf-Parameters.supportedBandCombinationList-v1630[4]",
+          "golden": "rf-Parameters.supportedBandCombinationList-UplinkTxSwitch-r16[0].bandCombination-r16.bandList[1].nr.ca-BandwidthClassDL-NR"
+        },
+        {
+          "path": "capabilitiesList[0].NR_IEComponents.rf-Parameters[1664].value",
+          "output": "",
+          "golden": "c"
+        }
+      ]
+    },
+    "lteBands": {
+      "unexpected_diffs": 22,
+      "details": [
+        {
+          "path": "capabilitiesList[0].lteBands[0].extras.v1320_ue-PowerClass-N-r13",
+          "output": null,
+          "golden": ""
+        },
+        {
+          "path": "capabilitiesList[0].lteBands[10].extras.v1320_ue-PowerClass-N-r13",
+          "output": null,
+          "golden": ""
+        },
+        {
+          "path": "capabilitiesList[0].lteBands[11].extras.v1320_ue-PowerClass-N-r13",
+          "output": null,
+          "golden": ""
+        },
+        {
+          "path": "capabilitiesList[0].lteBands[12].extras.v1320_ue-PowerClass-N-r13",
+          "output": null,
+          "golden": ""
+        },
+        {
+          "path": "capabilitiesList[0].lteBands[13].extras.v1320_ue-PowerClass-N-r13",
+          "output": null,
+          "golden": ""
+        },
+        {
+          "path": "capabilitiesList[0].lteBands[14].extras.v1320_ue-PowerClass-N-r13",
+          "output": null,
+          "golden": ""
+        },
+        {
+          "path": "capabilitiesList[0].lteBands[15].extras.v1320_ue-PowerClass-N-r13",
+          "output": null,
+          "golden": ""
+        },
+        {
+          "path": "capabilitiesList[0].lteBands[16].extras.v1320_ue-PowerClass-N-r13",
+          "output": null,
+          "golden": ""
+        },
+        {
+          "path": "capabilitiesList[0].lteBands[17].extras.v1320_ue-PowerClass-N-r13",
+          "output": null,
+          "golden": "class2"
+        },
+        {
+          "path": "capabilitiesList[0].lteBands[17].powerClass",
+          "output": "pc3",
+          "golden": "pc2"
+        }
+      ]
+    },
+    "lteca": {
+      "unexpected_diffs": 0,
+      "details": []
+    },
+    "endc": {
+      "unexpected_diffs": 3356,
+      "details": [
+        {
+          "path": "capabilitiesList[0].endc[0].componentsLte[0].mimoDl.type",
+          "output": null,
+          "golden": "single"
+        },
+        {
+          "path": "capabilitiesList[0].endc[0].componentsLte[0].mimoDl.value",
+          "output": null,
+          "golden": 2
+        },
+        {
+          "path": "capabilitiesList[0].endc[0].componentsLte[0].mimoUl.type",
+          "output": null,
+          "golden": "single"
+        },
+        {
+          "path": "capabilitiesList[0].endc[0].componentsLte[0].mimoUl.value",
+          "output": null,
+          "golden": 1
+        },
+        {
+          "path": "capabilitiesList[0].endc[0].componentsLte[0].modulationDl.type",
+          "output": null,
+          "golden": "single"
+        },
+        {
+          "path": "capabilitiesList[0].endc[0].componentsLte[0].modulationDl.value",
+          "output": null,
+          "golden": "qam256"
+        },
+        {
+          "path": "capabilitiesList[0].endc[0].componentsLte[0].modulationUl.type",
+          "output": null,
+          "golden": "single"
+        },
+        {
+          "path": "capabilitiesList[0].endc[0].componentsLte[0].modulationUl.value",
+          "output": null,
+          "golden": "qam64"
+        },
+        {
+          "path": "capabilitiesList[0].endc[0].componentsNr[0].bw90mhzSupported",
+          "output": null,
+          "golden": true
+        },
+        {
+          "path": "capabilitiesList[0].endc[0].componentsNr[0].maxScs",
+          "output": 15,
+          "golden": 30
+        }
+      ]
+    },
+    "lteCategoryDl": {
+      "unexpected_diffs": 0,
+      "details": []
+    },
+    "lteCategoryUl": {
+      "unexpected_diffs": 0,
+      "details": []
+    },
+    "altTbsIndexes": {
+      "unexpected_diffs": 0,
+      "details": []
+    },
+    "nrNsaBandsEutra": {
+      "unexpected_diffs": 0,
+      "details": []
+    },
+    "EUTRA_IEComponents": {
+      "unexpected_diffs": 49,
+      "details": [
+        {
+          "path": "capabilitiesList[0].EUTRA_IEComponents.nonCriticalExtension[5879].key",
+          "output": "nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.otherParameters-v1540",
+          "golden": "nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.mac-Parameters-v1550"
+        },
+        {
+          "path": "capabilitiesList[0].EUTRA_IEComponents.nonCriticalExtension[5880].key",
+          "output": "nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.irat-ParametersNR-v1540.ims-VoiceOverNR-FR1-r15",
+          "golden": null
+        },
+        {
+          "path": "capabilitiesList[0].EUTRA_IEComponents.nonCriticalExtension[5880].value",
+          "output": "supported",
+          "golden": null
+        },
+        {
+          "path": "capabilitiesList[0].EUTRA_IEComponents.nonCriticalExtension[5881].key",
+          "output": "nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.irat-ParametersNR-v1540.sa-NR-r15",
+          "golden": null
+        },
+        {
+          "path": "capabilitiesList[0].EUTRA_IEComponents.nonCriticalExtension[5881].value",
+          "output": "supported",
+          "golden": null
+        },
+        {
+          "path": "capabilitiesList[0].EUTRA_IEComponents.nonCriticalExtension[5882].key",
+          "output": "nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.irat-ParametersNR-v1540.supportedBandListNR-SA-r15[0].bandNR-r15",
+          "golden": null
+        },
+        {
+          "path": "capabilitiesList[0].EUTRA_IEComponents.nonCriticalExtension[5882].value",
+          "output": "25",
+          "golden": null
+        },
+        {
+          "path": "capabilitiesList[0].EUTRA_IEComponents.nonCriticalExtension[5883].key",
+          "output": "nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.irat-ParametersNR-v1540.supportedBandListNR-SA-r15[1].bandNR-r15",
+          "golden": null
+        },
+        {
+          "path": "capabilitiesList[0].EUTRA_IEComponents.nonCriticalExtension[5883].value",
+          "output": "41",
+          "golden": null
+        },
+        {
+          "path": "capabilitiesList[0].EUTRA_IEComponents.nonCriticalExtension[5884].key",
+          "output": "nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.nonCriticalExtension.irat-ParametersNR-v1540.supportedBandListNR-SA-r15[2].bandNR-r15",
+          "golden": null
+        }
+      ]
+    },
+    "_top": {
+      "unexpected_diffs": 0,
+      "details": []
+    }
+  }
+}

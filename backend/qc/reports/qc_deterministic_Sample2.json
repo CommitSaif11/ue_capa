@@ -1,0 +1,79 @@
+{
+  "sample": "Sample2",
+  "verdict": "PASS",
+  "total_leaf_paths_output": 36104,
+  "total_leaf_paths_golden": 36104,
+  "matched": 36099,
+  "expected_diffs": 5,
+  "unexpected_diffs": 0,
+  "sections": {
+    "nrBands": {
+      "unexpected_diffs": 0,
+      "details": []
+    },
+    "nrca": {
+      "unexpected_diffs": 0,
+      "details": []
+    },
+    "logType": {
+      "unexpected_diffs": 0,
+      "details": []
+    },
+    "ueCapFilters": {
+      "unexpected_diffs": 0,
+      "details": []
+    },
+    "ratCapabilities": {
+      "unexpected_diffs": 0,
+      "details": []
+    },
+    "metadata": {
+      "unexpected_diffs": 0,
+      "details": []
+    },
+    "MRDC_IEComponents": {
+      "unexpected_diffs": 0,
+      "details": []
+    },
+    "NR_IEComponents": {
+      "unexpected_diffs": 0,
+      "details": []
+    },
+    "lteBands": {
+      "unexpected_diffs": 0,
+      "details": []
+    },
+    "lteca": {
+      "unexpected_diffs": 0,
+      "details": []
+    },
+    "endc": {
+      "unexpected_diffs": 0,
+      "details": []
+    },
+    "lteCategoryDl": {
+      "unexpected_diffs": 0,
+      "details": []
+    },
+    "lteCategoryUl": {
+      "unexpected_diffs": 0,
+      "details": []
+    },
+    "altTbsIndexes": {
+      "unexpected_diffs": 0,
+      "details": []
+    },
+    "nrNsaBandsEutra": {
+      "unexpected_diffs": 0,
+      "details": []
+    },
+    "EUTRA_IEComponents": {
+      "unexpected_diffs": 0,
+      "details": []
+    },
+    "_top": {
+      "unexpected_diffs": 0,
+      "details": []
+    }
+  }
+}

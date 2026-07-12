@@ -1,0 +1,61 @@
+{
+  "sample": "Sample4",
+  "advisories": {
+    "nrBands": [
+      {
+        "field": "nrBands[3].mimoUl.value",
+        "issue": "MIMO UL value is 1, which is unusually low for a band with MIMO capabilities",
+        "severity": "medium"
+      },
+      {
+        "field": "nrBands[3].mimoDl.value",
+        "issue": "MIMO DL value is 4, which is a typical value, but the combination with MIMO UL value 1 is unusual",
+        "severity": "low"
+      },
+      {
+        "field": "nrBands[4].rateMatchingLteCrs",
+        "issue": "Field is missing, but present in other bands",
+        "severity": "low"
+      },
+      {
+        "field": "nrBands[4].mimoDl",
+        "issue": "Field is missing in some bands, but present in others with similar configurations",
+        "severity": "low"
+      },
+      {
+        "field": "nrBands[6].asymmetricBandwidthCombinationSet",
+        "issue": "Value is '1', which is an unusual value for this field",
+        "severity": "medium"
+      },
+      {
+        "field": "nrBands[7].mimoDl",
+        "issue": "Field is missing, but present in other bands with similar configurations",
+        "severity": "low"
+      }
+    ],
+    "nrca": [
+      {
+        "field": "components[0].maxBwDl.value",
+        "issue": "Unusually large bandwidth (100) for band 41",
+        "severity": "low"
+      },
+      {
+        "field": "components[1].maxBwDl.value",
+        "issue": "Unusually small bandwidth (5) for band 25 in some configurations",
+        "severity": "low"
+      },
+      {
+        "field": "components[2].maxBwDl.value",
+        "issue": "Inconsistent bandwidth values for band 25 across different configurations",
+        "severity": "medium"
+      },
+      {
+        "field": "customData[0].featureSetCombination",
+        "issue": "Inconsistent feature set combinations (3 and 10) across different configurations",
+        "severity": "medium"
+      }
+    ]
+  },
+  "sections_checked": 5,
+  "total_findings": 10
+}
