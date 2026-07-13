@@ -177,11 +177,23 @@ def compare_section(section, ref_entries, dut_entries):
         else:
             changed.extend(diff_combo_entry(key, ref_idx[key], dut_idx[key]))
 
+    all_keys = sorted(ref_keys | dut_keys, key=str)
+    full = [
+        {
+            "key": key,
+            "ref": ref_idx.get(key),
+            "dut": dut_idx.get(key),
+            "in_both": key in ref_idx and key in dut_idx,
+        }
+        for key in all_keys
+    ]
+
     return {
         "both": both_keys,
         "only_ref": only_ref,
         "only_dut": only_dut,
         "changed": changed,
+        "full": full,
         "unresolved_bandwidths": unresolved_bandwidths,
     }
 
