@@ -49,3 +49,6 @@ CONTEXT.md
 
 # uv
 uv.lock
+
+# Local reference/example files not part of the project
+capability_comparison*.xlsx
