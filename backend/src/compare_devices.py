@@ -7,9 +7,17 @@ import argparse
 import json
 import sys
 
+from band_utils import normalize_combo_components, numeric_band_key
+
 
 BAND_KEYED_SECTIONS = ["nrBands", "lteBands", "nrNsaBandsEutra"]
 COMBO_SECTIONS = ["nrca", "lteca", "endc"]
+# label -> key in the assembled capability JSON (MRDC holds the EUTRA-NR/EN-DC IE tree)
+IE_SECTION_LABELS = {
+    "NR_IEComponents": "NR_IEComponents",
+    "EUTRA_NR_IEComponents": "MRDC_IEComponents",
+    "EUTRA_IEComponents": "EUTRA_IEComponents",
+}
 ALL_SECTIONS = BAND_KEYED_SECTIONS + COMBO_SECTIONS
 
 FIELDS_TO_DIFF = [
@@ -45,7 +53,10 @@ def band_key(entry):
 
 def component_signature(components):
     parts = []
-    for c in components or []:
+    # Sort by band first so the signature is canonical regardless of the
+    # order components were emitted in (matches display ordering).
+    sorted_components = sorted(components or [], key=lambda c: numeric_band_key(c.get("band")))
+    for c in sorted_components:
         band = c.get("band")
         bw_dl = c.get("bwClassDl") or ""
         bw_ul = c.get("bwClassUl") or ""
@@ -69,6 +80,12 @@ def index_section(section, entries):
             key = band_key(entry)
         else:
             key = combo_key(section, entry)
+            # Display/report ordering: lowest band first within each combo.
+            # (component_signature already sorts its own working copy for the
+            # key; this sorts the entry's actual component lists in place so
+            # every consumer of "components"/"componentsLte"/"componentsNr" -
+            # HTML report, Excel export - sees the same ascending order.)
+            normalize_combo_components(entry)
         if not key or key == "None":
             continue
         indexed[key] = entry
@@ -165,9 +182,9 @@ def compare_section(section, ref_entries, dut_entries):
     ref_keys = set(ref_idx)
     dut_keys = set(dut_idx)
 
-    both_keys = sorted(ref_keys & dut_keys, key=str)
-    only_ref = sorted(ref_keys - dut_keys, key=str)
-    only_dut = sorted(dut_keys - ref_keys, key=str)
+    both_keys = sorted(ref_keys & dut_keys, key=numeric_band_key)
+    only_ref = sorted(ref_keys - dut_keys, key=numeric_band_key)
+    only_dut = sorted(dut_keys - ref_keys, key=numeric_band_key)
 
     changed = []
     unresolved_bandwidths = []
@@ -177,7 +194,7 @@ def compare_section(section, ref_entries, dut_entries):
         else:
             changed.extend(diff_combo_entry(key, ref_idx[key], dut_idx[key]))
 
-    all_keys = sorted(ref_keys | dut_keys, key=str)
+    all_keys = sorted(ref_keys | dut_keys, key=numeric_band_key)
     full = [
         {
             "key": key,
@@ -198,6 +215,83 @@ def compare_section(section, ref_entries, dut_entries):
     }
 
 
+def _flatten_ie_components(cap, ie_key):
+    """Flatten an IE component section (list-of-{key,value} per subsection dict,
+    as emitted by extract_ie_components.py) into one flat {full_key: value} map."""
+    ie = cap.get(ie_key)
+    if not ie or not isinstance(ie, dict):
+        return {}
+
+    flat = {}
+    for section_name, items in ie.items():
+        if isinstance(items, list):
+            for item in items:
+                if isinstance(item, dict):
+                    name = item.get("key", item.get("name", ""))
+                    value = item.get("value", item.get("values", ""))
+                    qual_name = name or section_name
+                else:
+                    qual_name = f"{section_name}.{item}"
+                    value = True
+                flat[qual_name] = value
+        elif isinstance(items, dict):
+            for k, v in items.items():
+                flat[f"{section_name}.{k}"] = v
+        else:
+            flat[section_name] = items
+    return flat
+
+
+def compare_ie_section(ref_ie, dut_ie):
+    """Compare two flattened IE component maps (key -> value).
+
+    Keys present in both are 'both'; only in ref -> 'only_ref' (not present in
+    DUT); only in dut -> 'only_dut' (new in DUT). 'changed' covers keys present
+    in both sides whose value differs.
+    """
+    ref_ie = ref_ie or {}
+    dut_ie = dut_ie or {}
+    ref_keys = set(ref_ie)
+    dut_keys = set(dut_ie)
+
+    both_keys = sorted(ref_keys & dut_keys)
+    only_ref = sorted(ref_keys - dut_keys)
+    only_dut = sorted(dut_keys - ref_keys)
+
+    changed = []
+    for key in both_keys:
+        if ref_ie[key] != dut_ie[key]:
+            changed.append({"band": key, "field": "value", "ref": ref_ie[key], "dut": dut_ie[key]})
+
+    all_keys = sorted(ref_keys | dut_keys)
+    full = [
+        {
+            "key": key,
+            "ref": {key: ref_ie[key]} if key in ref_ie else None,
+            "dut": {key: dut_ie[key]} if key in dut_ie else None,
+            "in_both": key in ref_keys and key in dut_keys,
+        }
+        for key in all_keys
+    ]
+
+    return {
+        "both": both_keys,
+        "only_ref": only_ref,
+        "only_dut": only_dut,
+        "changed": changed,
+        "full": full,
+    }
+
+
+def _make_pnn(section_summary):
+    """Present/NotPresent/New counts for the dashboard summary tables."""
+    return {
+        "Present": section_summary.get("both", 0),
+        "NotPresent": section_summary.get("only_ref", 0),
+        "New": section_summary.get("only_dut", 0),
+    }
+
+
 def build_report(ref_cap, dut_cap):
     report = {}
     summary = {}
@@ -213,7 +307,45 @@ def build_report(ref_cap, dut_cap):
             "changed": len(result["changed"]),
         }
 
+    for section_label, cap_key in IE_SECTION_LABELS.items():
+        ref_flat = _flatten_ie_components(ref_cap, cap_key)
+        dut_flat = _flatten_ie_components(dut_cap, cap_key)
+        result = compare_ie_section(ref_flat, dut_flat)
+        report[section_label] = result
+        summary[section_label] = {
+            "both": len(result["both"]),
+            "only_ref": len(result["only_ref"]),
+            "only_dut": len(result["only_dut"]),
+            "changed": len(result["changed"]),
+        }
+
     unresolved_bandwidths = sorted(set(unresolved_bandwidths), key=lambda b: int(b))
+
+    dashboard_summary = {
+        "bands": {
+            "title": "Bands Summary",
+            "rows": {
+                "LTE_Bands": _make_pnn(summary.get("lteBands", {})),
+                "NR_Bands": _make_pnn(summary.get("nrBands", {})),
+            },
+        },
+        "ca_combos": {
+            "title": "CA Combo Summary",
+            "rows": {
+                "LTE_CA": _make_pnn(summary.get("lteca", {})),
+                "NR_CA": _make_pnn(summary.get("nrca", {})),
+                "EN_DC": _make_pnn(summary.get("endc", {})),
+            },
+        },
+        "ie_components": {
+            "title": "IE Component Summary",
+            "rows": {
+                "NR": _make_pnn(summary.get("NR_IEComponents", {})),
+                "EUTRANR": _make_pnn(summary.get("EUTRA_NR_IEComponents", {})),
+                "EUTRA": _make_pnn(summary.get("EUTRA_IEComponents", {})),
+            },
+        },
+    }
 
     meta = {
         "notes": [
@@ -224,6 +356,7 @@ def build_report(ref_cap, dut_cap):
 
     return {
         "summary": summary,
+        "dashboard_summary": dashboard_summary,
         "meta": meta,
         "unresolved_bandwidths": unresolved_bandwidths,
         **report,

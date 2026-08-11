@@ -11,9 +11,11 @@ _bad = str(PROJECT)
 sys.path[:] = [p for p in sys.path if p != _bad and p != '.']
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from fastapi import FastAPI, HTTPException, UploadFile, File
+from typing import Any, Dict
+
+from fastapi import Body, FastAPI, HTTPException, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 
 from pipeline_bridge import (
     KNOWN_SAMPLES,
@@ -174,3 +176,29 @@ def endpoint_compare(sample: str):
     if result is None:
         raise HTTPException(status_code=404, detail=f"No output file for {sample}")
     return result
+
+
+@app.post("/export/excel")
+def endpoint_export_excel(comparison_data: Dict[str, Any] = Body(...)):
+    """Build an .xlsx workbook from a compare_devices.py report (as returned by
+    /compare-upload's `comparison` field or /compare/{sample}) and return it as
+    a file download."""
+    src_str = str(SRC)
+    added = src_str not in sys.path
+    if added:
+        sys.path.insert(0, src_str)
+    try:
+        from export_excel import generate_excel_report, make_export_filename
+        excel_bytes = generate_excel_report(comparison_data)
+        filename = make_export_filename()
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Excel generation failed: {e}")
+    finally:
+        if added:
+            sys.path.remove(src_str)
+
+    return Response(
+        content=excel_bytes,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )

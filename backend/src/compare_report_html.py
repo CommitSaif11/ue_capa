@@ -2,12 +2,20 @@
 
 CLI:
     python src/compare_report_html.py <comparison_json> --out <report.html>
+
+Also writes a companion .xlsx workbook next to --out (same basename, built by
+export_excel.py so the HTML and Excel reports always stay in sync), and the
+HTML report includes a "Download Excel" link pointing to it.
 """
 import argparse
 import html
 import json
+import os
 import re
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from export_excel import generate_excel_report
 
 
 SECTION_TITLES = {
@@ -19,8 +27,34 @@ SECTION_TITLES = {
     "endc": "EN-DC Combinations",
 }
 
+IE_SECTION_TITLES = {
+    "NR_IEComponents": "IE Components (NR)",
+    "EUTRA_NR_IEComponents": "IE Components (EUTRA-NR / EN-DC)",
+    "EUTRA_IEComponents": "IE Components (EUTRA)",
+}
+
+# Short labels requested for the overview summary table.
+SHORT_LABELS = {
+    "nrBands": "NR",
+    "lteBands": "LTE",
+    "nrNsaBandsEutra": "NSACA",
+    "nrca": "NRCA",
+    "lteca": "LTECA",
+    "endc": "ENDC",
+}
+
 BAND_KEYED_SECTIONS = ["nrBands", "lteBands", "nrNsaBandsEutra"]
 COMBO_SECTIONS = ["nrca", "lteca", "endc"]
+IE_SECTIONS = ["NR_IEComponents", "EUTRA_NR_IEComponents", "EUTRA_IEComponents"]
+
+DASHBOARD_TABLE_ORDER = ["bands", "ca_combos", "ie_components"]
+
+
+def natural_sort_key(value):
+    """Sort key that orders embedded numbers numerically (band 2 before band 41),
+    instead of the plain lexicographic order that puts "41" before "5"."""
+    s = str(value)
+    return [int(part) if part.isdigit() else part.lower() for part in re.split(r"(\d+)", s)]
 
 
 def esc(value):
@@ -124,6 +158,7 @@ def render_comprehensive_band_table(section, full_entries):
 
     field_defs = SECTION_FIELDS[section]
     extra_keys = collect_extra_keys(full_entries)
+    full_entries = sorted(full_entries, key=lambda item: natural_sort_key(item["key"]))
 
     header_top = ['<th rowspan="2">Band</th>']
     header_bottom = []
@@ -175,56 +210,229 @@ def render_comprehensive_band_table(section, full_entries):
     </div>"""
 
 
-def render_combo_table(data):
-    both = data.get("both", [])
-    only_ref = data.get("only_ref", [])
-    only_dut = data.get("only_dut", [])
+def _combo_status(item):
+    if item.get("in_both"):
+        return "Present in both", "cell-same"
+    if item.get("ref") is not None:
+        return "Not present in DUT (only in Reference)", "cell-diff"
+    return "New in DUT (only in Test DUT)", "cell-diff"
 
-    rows = []
-    for k in both:
-        rows.append((k, "Both", "cell-same"))
-    for k in only_ref:
-        rows.append((k, "REF only", "cell-diff"))
-    for k in only_dut:
-        rows.append((k, "DUT only", "cell-diff"))
-    rows.sort(key=lambda r: str(r[0]))
 
-    if not rows:
+def format_component_scalar(value):
+    """MIMO-layer style value: extract from {'type':..,'value':..} wrapper if present."""
+    if isinstance(value, dict) and "value" in value:
+        value = value["value"]
+    if value is None or value == "":
+        return "-"
+    if isinstance(value, list):
+        return ", ".join(str(v) for v in value) if value else "-"
+    return str(value)
+
+
+def format_component_mod(value):
+    """Component-level modulation, compact ("256 QAM") with "-" for absent."""
+    if value is None:
+        return "-"
+    s = str(value)
+    m = re.search(r"(\d+)", s)
+    return f"{m.group(1)} QAM" if m else s
+
+
+def _component_columns(components):
+    components = components or []
+    bands = [str(c.get("band", "-")) for c in components]
+    dl_bw = [str(c.get("bwClassDl", "-")) for c in components]
+    ul_bw = [str(c.get("bwClassUl", "-")) for c in components]
+    dl_mimo = [format_component_scalar(c.get("mimoDl")) for c in components]
+    ul_mimo = [format_component_scalar(c.get("mimoUl")) for c in components]
+    dl_qam = [format_component_mod(c.get("modulationDl")) for c in components]
+    ul_qam = [format_component_mod(c.get("modulationUl")) for c in components]
+    if not components:
+        return ["-"] * 7
+    return [
+        ", ".join(bands), " + ".join(dl_bw), " + ".join(ul_bw),
+        " + ".join(dl_mimo), " + ".join(ul_mimo), " + ".join(dl_qam), " + ".join(ul_qam),
+    ]
+
+
+def render_ca_combo_table(data):
+    """CA combo detail table (nrca / lteca): combination key, presence, and the
+    per-combo component breakdown (bands lowest-first, bandwidth class, MIMO, QAM)."""
+    full = data.get("full", [])
+    if not full:
         return "<p class=\"empty-note\">(no combinations on either device)</p>"
 
-    trs = "".join(
-        f'<tr><td class="combo-key">{esc(k)}</td><td class="{cls}">{esc(label)}</td></tr>'
-        for k, label, cls in rows
-    )
+    full = sorted(full, key=lambda item: natural_sort_key(item["key"]))
+    rows = []
+    for item in full:
+        key = item["key"]
+        label, cls = _combo_status(item)
+        entry = item.get("dut") or item.get("ref")
+        cols = _component_columns(entry.get("components") if entry else None)
+        cells = "".join(f'<td class="{cls}">{esc(c)}</td>' for c in cols)
+        rows.append(
+            f'<tr><td class="combo-key">{esc(key)}</td><td class="{cls}">{esc(label)}</td>{cells}</tr>'
+        )
+
     return f"""
     <div class="table-scroll">
     <table class="detail-table">
-      <thead><tr><th>Combination</th><th>Presence</th></tr></thead>
-      <tbody>{trs}</tbody>
+      <thead>
+        <tr>
+          <th>Combination</th><th>Presence</th><th>Component Bands</th>
+          <th>DL Bandwidth Class</th><th>UL Bandwidth Class</th>
+          <th>DL MIMO</th><th>UL MIMO</th><th>DL QAM</th><th>UL QAM</th>
+        </tr>
+      </thead>
+      <tbody>{''.join(rows)}</tbody>
     </table>
     </div>"""
+
+
+def render_endc_combo_table(data):
+    """EN-DC combo detail table: combination key, presence, and LTE + NR
+    component breakdowns (bands lowest-first, bandwidth class, MIMO, QAM)."""
+    full = data.get("full", [])
+    if not full:
+        return "<p class=\"empty-note\">(no combinations on either device)</p>"
+
+    full = sorted(full, key=lambda item: natural_sort_key(item["key"]))
+    rows = []
+    for item in full:
+        key = item["key"]
+        label, cls = _combo_status(item)
+        entry = item.get("dut") or item.get("ref")
+        lte_cols = _component_columns(entry.get("componentsLte") if entry else None)
+        nr_cols = _component_columns(entry.get("componentsNr") if entry else None)
+        cells = "".join(f'<td class="{cls}">{esc(c)}</td>' for c in (lte_cols + nr_cols))
+        rows.append(
+            f'<tr><td class="combo-key">{esc(key)}</td><td class="{cls}">{esc(label)}</td>{cells}</tr>'
+        )
+
+    return f"""
+    <div class="table-scroll">
+    <table class="detail-table">
+      <thead>
+        <tr>
+          <th rowspan="2">Combination</th><th rowspan="2">Presence</th>
+          <th colspan="7">LTE Components</th><th colspan="7">NR Components</th>
+        </tr>
+        <tr>
+          <th>Bands</th><th>DL BW Class</th><th>UL BW Class</th><th>DL MIMO</th><th>UL MIMO</th><th>DL QAM</th><th>UL QAM</th>
+          <th>Bands</th><th>DL BW Class</th><th>UL BW Class</th><th>DL MIMO</th><th>UL MIMO</th><th>DL QAM</th><th>UL QAM</th>
+        </tr>
+      </thead>
+      <tbody>{''.join(rows)}</tbody>
+    </table>
+    </div>"""
+
+
+def render_ie_table(data):
+    full = data.get("full", [])
+    if not full:
+        return "<p class=\"empty-note\">(no IE components on either device)</p>"
+
+    full = sorted(full, key=lambda item: natural_sort_key(item["key"]))
+    rows = []
+    for item in full:
+        key = item["key"]
+        in_both = item.get("in_both")
+        ref_obj = item.get("ref")
+        dut_obj = item.get("dut")
+        ref_val = ref_obj[key] if isinstance(ref_obj, dict) and key in ref_obj else None
+        dut_val = dut_obj[key] if isinstance(dut_obj, dict) and key in dut_obj else None
+
+        if in_both:
+            status = "Present in both"
+        elif ref_obj is not None:
+            status = "Not present in DUT (only in Reference)"
+        else:
+            status = "New in DUT (only in Test DUT)"
+        cls = "cell-same" if in_both and ref_val == dut_val else "cell-diff"
+
+        rows.append(
+            f'<tr><td class="combo-key">{esc(key)}</td>'
+            f'<td class="{cls}">{esc(status)}</td>'
+            f'<td class="{cls}">{esc(format_plain(ref_val))}</td>'
+            f'<td class="{cls}">{esc(format_plain(dut_val))}</td></tr>'
+        )
+
+    return f"""
+    <div class="table-scroll">
+    <table class="detail-table">
+      <thead><tr><th>Key</th><th>Presence</th><th>REF Value</th><th>DUT Value</th></tr></thead>
+      <tbody>{''.join(rows)}</tbody>
+    </table>
+    </div>"""
+
+
+def render_dashboard_summary(dashboard_summary):
+    if not dashboard_summary:
+        return ""
+    tables = []
+    for table_key in DASHBOARD_TABLE_ORDER:
+        table = dashboard_summary.get(table_key)
+        if not table:
+            continue
+        title = table.get("title", table_key)
+        rows_html = []
+        for category, counts in table.get("rows", {}).items():
+            present = counts.get("Present", 0)
+            not_present = counts.get("NotPresent", 0)
+            new = counts.get("New", 0)
+            rows_html.append(f"""
+            <tr>
+              <td>{esc(category)}</td>
+              <td class="cell-same">{esc(present)}</td>
+              <td class="lost">{esc(not_present)}</td>
+              <td class="gained">{esc(new)}</td>
+            </tr>""")
+        tables.append(f"""
+        <div class="dashboard-table">
+          <h4>{esc(title)}</h4>
+          <table class="summary-table">
+            <thead><tr><th>Category</th><th>Present</th><th>NotPresent</th><th>New</th></tr></thead>
+            <tbody>{''.join(rows_html)}</tbody>
+          </table>
+        </div>""")
+    return f"""
+    <section class="report-section">
+      <h2>Dashboard Summary</h2>
+      <div class="dashboard-grid">{''.join(tables)}</div>
+    </section>"""
 
 
 def render_summary_table(summary):
     rows = []
     for section in SECTION_TITLES:
         s = summary.get(section, {})
+        both = s.get("both", 0)
+        only_ref = s.get("only_ref", 0)
+        only_dut = s.get("only_dut", 0)
+        ref_count = both + only_ref
+        dut_count = both + only_dut
         rows.append(f"""
         <tr>
-          <td>{esc(SECTION_TITLES[section])}</td>
-          <td>{esc(s.get('both', 0))}</td>
-          <td class="lost">{esc(s.get('only_ref', 0))}</td>
-          <td class="gained">{esc(s.get('only_dut', 0))}</td>
+          <td>{esc(SHORT_LABELS.get(section, section))}</td>
+          <td class="muted-cell">{esc(SECTION_TITLES[section])}</td>
+          <td>{esc(ref_count)}</td>
+          <td>{esc(dut_count)}</td>
+          <td>{esc(both)}</td>
+          <td class="lost">{esc(only_ref)}</td>
+          <td class="gained">{esc(only_dut)}</td>
           <td class="changed">{esc(s.get('changed', 0))}</td>
         </tr>""")
     return f"""
     <table class="summary-table">
       <thead>
         <tr>
+          <th>Category</th>
           <th>Section</th>
-          <th>Both</th>
-          <th>Only in Reference (lost)</th>
-          <th>Only in DUT (gained)</th>
+          <th>REF Count</th>
+          <th>DUT Count</th>
+          <th>Present in Both</th>
+          <th>Only in Reference</th>
+          <th>New in DUT</th>
           <th>Changed fields</th>
         </tr>
       </thead>
@@ -241,15 +449,23 @@ def render_legend():
 
 
 def render_section(section, data):
-    title = SECTION_TITLES.get(section, section)
+    title = SECTION_TITLES.get(section) or IE_SECTION_TITLES.get(section, section)
 
     if section in BAND_KEYED_SECTIONS:
         full_entries = data.get("full", [])
         body = render_comprehensive_band_table(section, full_entries)
         return f'<section class="report-section"><h2>{esc(title)}</h2>{body}</section>'
 
-    # combo sections: nrca, lteca, endc
-    body = render_combo_table(data)
+    if section in IE_SECTIONS:
+        body = render_ie_table(data)
+        return f'<section class="report-section"><h2>{esc(title)}</h2>{body}</section>'
+
+    if section == "endc":
+        body = render_endc_combo_table(data)
+        return f'<section class="report-section"><h2>{esc(title)}</h2>{body}</section>'
+
+    # nrca, lteca
+    body = render_ca_combo_table(data)
     return f'<section class="report-section"><h2>{esc(title)}</h2>{body}</section>'
 
 
@@ -362,6 +578,41 @@ thead th {
 .summary-table {
   margin-bottom: 8px;
 }
+.muted-cell {
+  color: var(--muted);
+}
+.dashboard-grid {
+  display: flex;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+.dashboard-table {
+  flex: 1 1 260px;
+  min-width: 260px;
+}
+.dashboard-table .summary-table th,
+.dashboard-table .summary-table td {
+  font-size: 13px;
+}
+.toolbar {
+  margin: 0 0 16px 0;
+}
+.download-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: #1e7a34;
+  color: #fff;
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 13px;
+  padding: 9px 16px;
+  border-radius: 6px;
+  border: 1px solid #1e7a34;
+}
+.download-btn:hover {
+  background: #196a2c;
+}
 .table-scroll {
   overflow-x: auto;
   max-width: 100%;
@@ -403,21 +654,37 @@ tr.row-missing td.band-cell { color: var(--diff-text); }
 """
 
 
-def build_html(report):
+def render_toolbar(xlsx_filename):
+    if not xlsx_filename:
+        return ""
+    return f"""
+    <div class="toolbar">
+      <a class="download-btn" href="{esc(xlsx_filename)}" download>&#8681; Download Excel (.xlsx)</a>
+    </div>"""
+
+
+def build_html(report, xlsx_filename=None):
     summary = report.get("summary", {})
     meta = report.get("meta", {})
     notes = meta.get("notes", [])
     unresolved_bandwidths = report.get("unresolved_bandwidths", [])
+    dashboard_summary = report.get("dashboard_summary", {})
 
     sections_html = []
     for section in SECTION_TITLES:
         data = report.get(section, {})
         sections_html.append(render_section(section, data))
+    for section in IE_SECTIONS:
+        data = report.get(section)
+        if data:
+            sections_html.append(render_section(section, data))
 
     body = f"""
     <h1>Device Capability Comparison</h1>
     <p class="subtitle">Reference device vs DUT (device under test) &mdash; comprehensive field-by-field view</p>
+    {render_toolbar(xlsx_filename)}
     {render_legend()}
+    {render_dashboard_summary(dashboard_summary)}
     <section class="report-section">
       <h2>Summary</h2>
       {render_summary_table(summary)}
@@ -441,7 +708,7 @@ def build_html(report):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Render an HTML report from a compare_devices.py JSON output")
+    parser = argparse.ArgumentParser(description="Render an HTML + Excel report from a compare_devices.py JSON output")
     parser.add_argument("comparison_json", help="Path to comparison JSON produced by compare_devices.py")
     parser.add_argument("--out", required=True, help="Path to write the HTML report")
     args = parser.parse_args()
@@ -449,12 +716,20 @@ def main():
     with open(args.comparison_json, "r", encoding="utf-8") as f:
         report = json.load(f)
 
-    html_doc = build_html(report)
+    xlsx_path = os.path.splitext(args.out)[0] + ".xlsx"
+    xlsx_filename = os.path.basename(xlsx_path)
+
+    excel_bytes = generate_excel_report(report)
+    with open(xlsx_path, "wb") as f:
+        f.write(excel_bytes)
+
+    html_doc = build_html(report, xlsx_filename=xlsx_filename)
 
     with open(args.out, "w", encoding="utf-8") as f:
         f.write(html_doc)
 
     print(f"HTML report written to {args.out}")
+    print(f"Excel report written to {xlsx_path}")
 
 
 if __name__ == "__main__":
