@@ -83,34 +83,78 @@ standalone (see §8, LLM path step 3), but nothing in the live app calls them at
 request time.
 
 **(B) Live LLM demonstration path — what's actually wired into the app**
-(`extract_llm.py`, used by `POST /run-upload-llm`; `extract_llm_unitwise.py`, used
-by `GET /compare/{sample}`): segment the log into sections directly
-(`segmenter.py`), then prompt Groq (`llama-3.3-70b-versatile`) with the segmented
-section text and a fixed output schema to extract structured fields. **This path
-does not call Qdrant or retrieval at runtime** — it goes straight from segmented
-text to the LLM call. It produces NR bands only.
+(`backend/src/llm/extract_llm.py`, single-shot whole-section extraction, used by
+`POST /run-upload-llm`; `backend/src/llm/extract_llm_unitwise.py`, per-band
+extraction with hardening described below, used by `GET /compare/{sample}` and
+`compare_vs_golden.py`): segment the log into sections directly
+(`segmenter.py`), then prompt Groq with the segmented section text and a fixed
+output schema to extract structured fields. **This path does not call Qdrant or
+retrieval at runtime for its actual band values** — retrieval only feeds an
+optional situational-awareness context block (below). It produces NR bands only.
+
+**Prompt hardening applied to the per-band path
+(`extract_llm_unitwise.py`).** Rather than one prompt for the whole
+`supportedBandListNR` section, each band block is sent as its own request, and
+the prompt encodes the specific failure modes found below as explicit rules:
+an **honesty rule** (emit `null` for an uncertain value rather than a
+plausible-looking guess — a wrong number scores as a mismatch, a declined
+value merely as missing), a **verbatim lookup table** for the one bitstring
+decode that has a fixed general rule (SCS-15 channelBWs) instead of asking
+the model to derive it, and an explicit instruction that SCS-30/60/120/240
+bitstrings have **no general rule** and must not be guessed by analogy to
+SCS-15. The model's JSON response is then validated against a strict
+`pydantic` schema (`backend/src/llm/schemas.py`, `extra="forbid"` plus typed
+field/model validators) **before being accepted at all** — a response that
+fails validation is dropped in full, not partially merged in, so an
+inconsistent response is visibly absent rather than a silent partial match.
+Two context layers are fed into every prompt
+(`backend/src/llm/context.py`): a GLOBAL CONTEXT block of facts about the
+whole capability message (pulled once via the Qdrant/RAG infra in (A), so an
+isolated band block doesn't look like the entire file to the model — degrades
+to empty string if Qdrant is unavailable, verified directly), and a SESSION
+STATE recap of bands already extracted earlier in the same run, for
+cross-band consistency checking.
 
 **Findings** (apply to both (A) and (B) — the failure is in the LLM extraction
 step, not in how the section text was obtained):
 
 - **Non-deterministic.** The same input log produces different output across
-  repeated identical runs — disqualifying for a parser that must be reproducible and
-  auditable.
-- **Loses / fabricates data.** Silently drops fields and invents others. A
-  representative evaluation run (`backend/llm_eval.py`, comparing LLM output against
-  golden NR-band data for Sample4, field-by-field) found **6 incorrect values, 3
-  fabricated fields, and 19 silently dropped fields (28 field-level errors)**, versus
-  **0** for the deterministic parser on the same sample. Exact numbers vary per run
-  due to the non-determinism above, but the failure modes are consistent.
+  repeated identical runs — disqualifying for a parser that must be reproducible
+  and auditable. Reconfirmed directly against the hardened per-band path,
+  same model, same sample, `temperature=0`, no other changes: one run had 2 of
+  8 band blocks rejected outright by the pydantic schema (bandwidth values
+  returned as strings like `"40MHz"` instead of integers, `null` inside a
+  non-nullable list), the other run had all 8 blocks pass validation cleanly.
+- **Loses / fabricates data, mitigated but not eliminated by hardening.** An
+  early evaluation run (`llm_eval.py`, a since-removed field-level scoring
+  script superseded by `src/core/compare_vs_golden.py` below, comparing LLM
+  output against golden NR-band data for Sample4, field-by-field,
+  pre-hardening) found **6
+  incorrect values, 3 fabricated fields, and 19 silently dropped fields (28
+  field-level errors)**, versus **0** for the deterministic parser on the same
+  sample. The current hardened per-band path (`compare_vs_golden.py`, Sample4,
+  full field-level comparison) scores as follows — re-verified 2026-08-13:
+
+  | Model | Match | Mismatch | Missing | Extra | Accuracy |
+  |---|---|---|---|---|---|
+  | `llama-3.3-70b-versatile` | 157 | 15 | 72 | 66 | 64.3% |
+  | `openai/gpt-oss-120b` (current default) | 88 | 3 | 153 | 10 | 36.1% |
+
+  Switching the default model lowered field-level mismatches (wrong-value
+  errors) from 15 to 3, but also made the model decline far more values it
+  wasn't confident about — which the honesty rule asks for, and the strict
+  scorer counts as "missing" rather than credit, so raw accuracy dropped even
+  as the more dangerous error type (silent wrong values) shrank. Exact numbers
+  still vary run to run per the non-determinism finding above, but the
+  direction (mismatch-mitigated, not eliminated) is consistent.
 - **Cannot resolve index references.** `featureSetCombination` and similar joins
   (§1) are unrecoverable via an LLM — this is a multi-hop lookup/join problem, not a
   text-extraction problem. As a result the LLM path cannot produce NR-CA or EN-DC
   combinations at all; it only ever produces NR bands.
 
-**Note:** the RAG retrieval infrastructure exists and was evaluated (§2), but the
-live LLM path in this repo (B, above) extracts directly from segmented sections
-without runtime retrieval. Either way, the LLM **extraction** step is the failure
-point, not retrieval.
+**Note:** the RAG retrieval infrastructure exists and was evaluated (§2), and is
+now also used (best-effort, optional) to build the GLOBAL CONTEXT block above —
+but the LLM **extraction** step itself remains the failure point, not retrieval.
 
 ### 3b. Deterministic (adopted — authoritative)
 
@@ -135,6 +179,11 @@ For Sample3, the non-byte-perfect NR-CA combination keys break down as: 4 keys a
 golden-data anomalies (the golden output's own components reference bands not
 present in that combo's `bandList`), and 1 key has a component-ordering edge case.
 See §11 for details.
+
+LLM extraction accuracy against this same golden data is tracked separately —
+see the results table and non-determinism findings in §3a, since the LLM path
+is evaluated-and-rejected as the extraction engine, not part of this
+deterministic result set.
 
 **Generalization:** the parser runs end-to-end on unseen device logs (both
 Reference and DUT uploads), not just the fixed sample set. Bandwidth resolution
@@ -186,11 +235,14 @@ flowchart TD
 ```
 
 The deterministic path is the main line and produces the authoritative output. The
-live LLM demonstration path (`extract_llm.py` / `extract_llm_unitwise.py`) segments
-the log directly and calls Groq — it never touches Qdrant at runtime, and it never
-feeds into the Assembler or the final JSON. The dashed nodes (RAG infra: embed →
-Qdrant → retrieve) are standalone scripts retained from the earlier RAG evaluation
-(§2, §3a) — they exist and are runnable, but are not called by the live LLM path.
+live LLM demonstration path (`src/llm/extract_llm.py` / `extract_llm_unitwise.py`)
+segments the log directly and calls Groq — neither ever feeds into the Assembler
+or the final JSON. `extract_llm.py` (the single-shot path, `/run-upload-llm`)
+never touches Qdrant. `extract_llm_unitwise.py` (the hardened per-band path,
+`/compare/{sample}`, §3a) *does* call into the RAG infra (embed → Qdrant →
+retrieve, dashed nodes) best-effort, to build its GLOBAL CONTEXT block — but
+degrades to no context rather than failing if Qdrant is unavailable, so it's
+still optional infrastructure, not a hard dependency of extraction.
 
 ### 5b. featureSetCombination resolution (the core join)
 
@@ -224,32 +276,43 @@ flowchart TD
 
 ## 6. Source files
 
-**Deterministic pipeline (`backend/src/`):**
+`backend/src/` is split into three packages by concern: `core/`
+(orchestration/assembly/comparison), `deterministic/` (the authoritative
+extraction engine, no LLM anywhere in it), and `llm/` (the Groq comparison
+baseline).
 
-- `segmenter.py` — splits a decoded ASN.1 log into named sections (`supportedBandListNR`, `supportedBandCombinationList(-v1540/-v1560/-v1610)`, `featureSets`, `featureSetCombinations`, `supportedBandListEUTRA`, `rf-ParametersMRDC`, etc.) by brace-depth tracking. Shared foundation for every other extractor.
+**`backend/src/core/`:**
+
+- `segmenter.py` — splits a decoded ASN.1 log into named sections (`supportedBandListNR`, `supportedBandCombinationList(-v1540/-v1560/-v1610)`, `featureSets`, `featureSetCombinations`, `supportedBandListEUTRA`, `rf-ParametersMRDC`, etc.) by brace-depth tracking. Shared foundation for every other extractor (both deterministic and LLM paths).
+- `run_pipeline.py` — CLI/orchestrator: runs stages 1–5 (NR bands → CA combos → mapper → IE components → assemble) in sequence and reports the deep-diff mismatch count.
+- `assemble.py` — Step 8: merges all stage outputs into the final `capabilitiesList[0]` JSON and deep-diffs it against golden reference data, ignoring known-volatile fields (timestamps, processing time, parser version).
+- `compare_devices.py` — diffs two full parsed outputs (REF vs DUT) across bands and combos.
+- `compare_report_html.py` — renders a self-contained HTML report from a `compare_devices.py` JSON output.
+- `compare_vs_golden.py` — field-level accuracy scorer for both the deterministic and LLM-unitwise extractors against golden data; produces the LLM accuracy tables in §4.
+- `export_excel.py` — Excel export for comparison reports.
+
+**`backend/src/deterministic/`:**
+
 - `extract_deterministic.py` — NR band extractor. Resolves per-SCS bandwidths via a 5-step chain (sample-qualified lookup → exact lookup → band-agnostic lookup → SCS-15 positional bit decode → flag as unresolved) against `bw_lookup.json`.
 - `extract_ca_deterministic.py` — Step 5: CA combo extractor. Hand-written recursive-descent ASN.1 parser (reused by other modules). Parses base + `-v1540/-v1560/-v1610/-v1630` combo layers and `supportedBandCombinationList-UplinkTxSwitch-r16` (UTS), merging positionally per combo.
 - `mapper_step6.py` — Step 6: the featureSetCombination resolver (§5b). Expands each CA combo into fully denormalized `nrca` rows, applies the `channelBW-90mhz` rule (`apply_ch90`).
 - `extract_ie_components.py` — Step 7: flattens `NR_IEComponents` / `MRDC_IEComponents` / `EUTRA_IEComponents` ASN.1 subtrees into dotted key/value pairs matching the golden output shape.
 - `extract_endc.py` — EN-DC combo extractor; resolves NR components through the same `featureSetCombination` machinery as `mapper_step6.py`.
 - `extract_lteca.py` — LTE CA combo extractor (r10 base + r11 "Add" combos, `v1090` band overrides, BCS bitstring decode).
-- `assemble.py` — Step 8: merges all stage outputs into the final `capabilitiesList[0]` JSON and deep-diffs it against golden reference data, ignoring known-volatile fields (timestamps, processing time, parser version).
-- `run_pipeline.py` — CLI/orchestrator: runs stages 1–5 (NR bands → CA combos → mapper → IE components → assemble) in sequence and reports the deep-diff mismatch count.
-- `compare_devices.py` — diffs two full parsed outputs (REF vs DUT) across bands and combos.
-- `compare_report_html.py` — renders a self-contained HTML report from a `compare_devices.py` JSON output.
 - `bw_lookup.json` / `build_bw_lookup.py` — the bandwidth signature lookup table (bitstring → MHz list) and the script that builds it from golden data.
 
-**LLM comparison path (`backend/src/`):**
+**`backend/src/llm/`** (comparison baseline, see §3a for how the prompt/schema/context work):
 
 - `embed_store.py` — embeds segmented sections into a local Qdrant collection (`sentence-transformers`, `all-MiniLM-L6-v2`).
-- `retrieve.py` — retrieves sections from Qdrant by exact name, name prefix, or semantic similarity. Retrieval only — no extraction happens here.
-- `extract_llm.py` — sends retrieved section text to Groq (`llama-3.3-70b-versatile`) and parses the JSON response into NR band objects. `extract_llm_nr_bands(log_path)` is the importable entry point used by the API.
-- `extract_llm_unitwise.py` — a per-unit variant used by the sample-based `/compare/{sample}` endpoint.
-- `llm_eval.py` (at `backend/`, not `backend/src/`) — a field-level accuracy script comparing one LLM run's NR-band output against golden data (fabricated / missing / mismatched field counts). A single fixed-sample, single-run script — not a statistical study of the LLM's run-to-run variance.
+- `retrieve.py` — retrieves sections from Qdrant by exact name, name prefix, or semantic similarity. Retrieval only — no extraction happens here; it feeds the GLOBAL CONTEXT block in `context.py`.
+- `extract_llm.py` — single-shot extractor: sends a whole segmented section to Groq and parses the JSON response into NR band objects. `extract_llm_nr_bands(log_path)` is the importable entry point used by `POST /run-upload-llm`.
+- `extract_llm_unitwise.py` — the hardened per-band extractor (§3a): splits the section into individual band blocks, sends each with GLOBAL CONTEXT + SESSION STATE, validates the response against `schemas.py` before accepting it. Used by `GET /compare/{sample}` and `compare_vs_golden.py`.
+- `schemas.py` — the strict pydantic output schema (`extra="forbid"`, typed field/model validators) every LLM response is validated against.
+- `context.py` — GLOBAL CONTEXT (RAG-backed situational facts) and SESSION STATE (running recap of bands extracted so far, persisted per source file) helpers fed into every prompt.
 
 **`backend/api/`** — FastAPI app. `main.py` defines the HTTP surface; `pipeline_bridge.py` is a thin bridge that calls into `src/` without modifying it (handles temp-file uploads, sys.path management, and known-sample bookkeeping).
 
-**`backend/qc/`** — validation scripts (`validate_deterministic.py`, `validate_llm.py`) used by the `/diff/{sample}` endpoint and for standalone QC runs.
+**`backend/qc/`** — validation scripts (`qc/deterministic/validate_deterministic.py`, `qc/llm/validate_llm.py`) used by the `/diff/{sample}` endpoint and for standalone QC runs.
 
 **`frontend/src/`** — React app. `components/ModeTabs.jsx` (Single Log / Compare mode switch), `ParserToggle.jsx` (deterministic / LLM toggle), `SingleLogPanel.jsx`, `ComparePanel.jsx` and `components/compare/*.jsx`, `components/tables/*.jsx` (`NrBandsTable`, `LteBandsTable`, `NrCaTable`, `DataTable`), `config.js` (`API_BASE`), `utils/format.js` (defensive field formatters).
 
@@ -259,14 +322,15 @@ flowchart TD
 
 **Frontend:** React 18, Vite, Tailwind CSS.
 
-**LLM comparison path (not the extraction engine):** Groq (`llama-3.3-70b-versatile`), Qdrant (vector store, run via Docker), `sentence-transformers` (embeddings), `python-dotenv`.
+**LLM comparison path (not the extraction engine):** Groq (`openai/gpt-oss-120b` default, configurable via `GROQ_MODEL`; evaluated against `llama-3.3-70b-versatile` in §4), Qdrant (vector store, run via Docker, optional — degrades gracefully if unavailable), `sentence-transformers` (embeddings), `python-dotenv`.
 
 Real dependency versions:
 
-`backend/pyproject.toml`:
+`backend/pyproject.toml` (full set, `uv sync` or `pip install -e .`):
 ```
 fastapi>=0.138.0
 groq>=1.4.0
+openpyxl>=3.1.5
 pydantic>=2.13.4
 python-dotenv>=1.2.2
 python-multipart>=0.0.32
@@ -275,11 +339,13 @@ sentence-transformers>=5.6.0
 uvicorn>=0.49.0
 ```
 
-`backend/api/requirements.txt` (minimal subset — enough to run the API surface without the ML/LLM stack):
+`backend/api/requirements.txt` (minimal subset — deterministic pipeline + Excel
+export, no LLM/ML stack; enough to run the API surface without the LLM path):
 ```
 fastapi>=0.100.0
 uvicorn>=0.22.0
 python-multipart>=0.0.6
+openpyxl>=3.1.5
 ```
 
 `frontend/package.json`: `react ^18.3.1`, `react-dom ^18.3.1`, `vite ^8.1.4`, `tailwindcss ^3.4.17`, `@vitejs/plugin-react ^4.3.4`.
@@ -313,8 +379,13 @@ pip install -e .
 Run the deterministic pipeline against a sample (defaults to `Sample4` if omitted):
 
 ```bash
-python src/run_pipeline.py <SampleName>
+python -m src.core.run_pipeline <SampleName>
 ```
+
+Alternatively, this project's lockfile (`backend/uv.lock`) is maintained with
+[uv](https://docs.astral.sh/uv/); if you have `uv` installed, `cd backend && uv sync`
+installs the exact locked full dependency set (incl. LLM path) into `.venv` in
+one step, as a substitute for the `pip install` lines above.
 
 Start the API:
 
@@ -353,26 +424,33 @@ cp .env.example .env   # PowerShell: Copy-Item .env.example .env
 **2. Run the LLM extractor** — either standalone via CLI:
 
 ```bash
-python -m src.extract_llm <path/to/log.txt>
+python -m src.llm.extract_llm <path/to/log.txt>              # single-shot
+python -m src.llm.extract_llm_unitwise <path/to/log.txt>      # hardened per-band (§3a)
 ```
 
 or through the API/UI: start the API and frontend as above (§8 Backend/Frontend),
 then use the "LLM" parser toggle in Single Log mode, which calls
-`POST /run-upload-llm` (see §9). Neither of these calls needs Qdrant — both
-`src/extract_llm.py` (used by `/run-upload-llm`) and `src/extract_llm_unitwise.py`
-(used by `/compare/{sample}`) segment the log directly and call Groq; Qdrant is not
-in that request path.
+`POST /run-upload-llm` (see §9). **Qdrant is optional for both call paths, not
+required:** `src/llm/extract_llm.py` (used by `/run-upload-llm`) never touches
+Qdrant at all — it segments the log and calls Groq directly.
+`src/llm/extract_llm_unitwise.py` (used by `/compare/{sample}` and
+`compare_vs_golden.py`) *does* attempt Qdrant retrieval for its GLOBAL CONTEXT
+block (§3a), but best-effort — if Qdrant isn't running it logs a skip message
+and continues with no context, rather than failing. Verified directly: both
+paths were run end-to-end with Qdrant down and produced valid extracted output.
 
-**3. (Optional) Qdrant / embedding — standalone retrieval demo only.** `src/embed_store.py`
-and `src/retrieve.py` implement RAG-style retrieval over embedded log sections, but
-they are **not wired into the live API endpoints above** — they're a separate,
-standalone demonstration of the retrieval half of the RAG pipeline described in §3a.
-To try them:
+**3. (Optional) Qdrant / embedding — powers GLOBAL CONTEXT, degrades gracefully
+without it.** `src/llm/embed_store.py` and `src/llm/retrieve.py` implement
+RAG-style retrieval over embedded log sections. Historically this was evaluated
+as the primary retrieval mechanism (§3a, Approach (A)); it's now also called
+best-effort from `src/llm/context.py` to build the GLOBAL CONTEXT block fed into
+the per-band prompt. To run it standalone or to enable GLOBAL CONTEXT for the
+live per-band path:
 
 ```bash
 docker run -p 6333:6333 qdrant/qdrant
-python -m src.embed_store <path/to/log.txt>   # build/update the ue_sections collection
-python -m src.retrieve --section supportedBandListNR   # query it directly
+python -m src.llm.embed_store <path/to/log.txt>   # build/update the ue_sections collection
+python -m src.llm.retrieve --section supportedBandListNR   # query it directly
 ```
 
 ## 9. API endpoints

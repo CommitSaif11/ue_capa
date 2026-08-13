@@ -102,7 +102,13 @@ function ComparePanel({ parser }) {
   if (parser === 'llm') {
     return (
       <div className="rounded-md border border-amber-200 bg-amber-50 text-amber-800 text-sm px-4 py-3">
-        LLM path requires Qdrant running — see README.
+        Ref vs DUT comparison isn't available on the LLM path yet — there's no
+        backend endpoint that runs the LLM extractor on both uploaded files
+        and diffs them. It's also not a priority: the LLM extractor's
+        single-file output is already known to be unreliable (see the LLM
+        results in Single Log mode), so a ref/DUT diff built on top of it
+        wouldn't be trustworthy either. Use the deterministic parser for
+        comparisons.
       </div>
     )
   }

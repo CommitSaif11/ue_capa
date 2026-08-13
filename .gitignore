@@ -52,3 +52,13 @@ uv.lock
 
 # Local reference/example files not part of the project
 capability_comparison*.xlsx
+
+# other_AI_methods_tried/ — historical experiments, kept as plain files.
+# "FINE TUNING" had its own nested git repo (github.com/GGuruPrasad2004/
+# PRISM-AI-Layer) with real commit history; renamed .git -> .git-standalone-
+# history so it's kept on disk (rename back to .git to use it standalone)
+# but tracked here as plain files, not a gitlink/submodule.
+other_AI_methods_tried/FINE TUNING/.git-standalone-history/
+other_AI_methods_tried/**/uploads/
+other_AI_methods_tried/**/results/
+other_AI_methods_tried/**/cache/

@@ -28,15 +28,22 @@ SAMPLE_STATUS = {
 
 
 def _clean_sys_path():
-    """Remove project root from sys.path to avoid inspect.py shadowing stdlib."""
-    proj_str = str(PROJECT)
-    sys.path[:] = [p for p in sys.path if p != proj_str and p != '.']
+    """Remove the relative cwd marker from sys.path. Project root is kept —
+    src/llm/* modules use absolute `from src.core...`/`from src.llm...`
+    imports internally, which require it. (Historically this also stripped
+    the project root to dodge a since-removed backend/inspect.py shadowing
+    stdlib inspect; no such file exists anymore.)"""
+    sys.path[:] = [p for p in sys.path if p != '.']
 
 
 def _ensure_src_path():
-    src_str = str(SRC)
-    if src_str not in sys.path:
-        sys.path.insert(0, src_str)
+    proj_str = str(PROJECT)
+    if proj_str not in sys.path:
+        sys.path.insert(0, proj_str)
+    for sub in ('core', 'deterministic', 'llm'):
+        sub_str = str(SRC / sub)
+        if sub_str not in sys.path:
+            sys.path.insert(0, sub_str)
     _clean_sys_path()
 
 
@@ -67,7 +74,7 @@ def get_output(sample_name):
 
 
 def run_diff(sample_name):
-    sys.path.insert(0, str(PROJECT / 'qc'))
+    sys.path.insert(0, str(PROJECT / 'qc' / 'deterministic'))
     from validate_deterministic import validate
     return validate(sample_name)
 
@@ -182,7 +189,7 @@ def get_compare(sample_name):
             sections = segment(str(log_files[0]))
             nr_raw = sections.get('supportedBandListNR', {}).get('raw', '')
             if nr_raw:
-                llm_output = extract_nr_bands_llm_unitwise(nr_raw)
+                llm_output = extract_nr_bands_llm_unitwise(nr_raw, log_path=str(log_files[0]))
             else:
                 llm_error = 'No supportedBandListNR section found'
         else:

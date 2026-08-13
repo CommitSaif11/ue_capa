@@ -32,16 +32,18 @@ SRC = PROJECT / 'src'
 
 
 def _run_compare_devices(ref_output, dut_output):
-    src_str = str(SRC)
-    added = src_str not in sys.path
-    if added:
-        sys.path.insert(0, src_str)
+    added = []
+    for sub in ('core', 'deterministic'):
+        sub_str = str(SRC / sub)
+        if sub_str not in sys.path:
+            sys.path.insert(0, sub_str)
+            added.append(sub_str)
     try:
         from compare_devices import compare
         return compare(ref_output, dut_output)
     finally:
-        if added:
-            sys.path.remove(src_str)
+        for sub_str in added:
+            sys.path.remove(sub_str)
 
 app = FastAPI(title="UE Capability Parser API", version="1.0.0")
 
@@ -183,7 +185,7 @@ def endpoint_export_excel(comparison_data: Dict[str, Any] = Body(...)):
     """Build an .xlsx workbook from a compare_devices.py report (as returned by
     /compare-upload's `comparison` field or /compare/{sample}) and return it as
     a file download."""
-    src_str = str(SRC)
+    src_str = str(SRC / 'core')
     added = src_str not in sys.path
     if added:
         sys.path.insert(0, src_str)

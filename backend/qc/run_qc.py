@@ -25,6 +25,7 @@ def save_report(report, sample_name, mode_label):
 
 
 def run_mode_a(sample_name):
+    sys.path.insert(0, str(Path(__file__).resolve().parent / 'deterministic'))
     from validate_deterministic import validate, print_report
     report = validate(sample_name)
     print_report(report)
@@ -34,6 +35,7 @@ def run_mode_a(sample_name):
 
 
 def run_mode_b(sample_name):
+    sys.path.insert(0, str(Path(__file__).resolve().parent / 'llm'))
     from validate_llm import validate, print_report
     report = validate(sample_name)
     print_report(report)

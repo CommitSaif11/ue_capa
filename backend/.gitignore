@@ -19,6 +19,7 @@ data/work/
 # Confidential sample logs - not for the repo
 data/inputs/
 data/expected/
+data/reference/
 
 # Scratch / debug scripts
 inspect*.py
