@@ -9,6 +9,23 @@ The `backend/` directory has its own [README](backend/README.md) with deeper
 implementation notes. This root README is the main entry point and doubles as the
 technical report for the project.
 
+## Where to find the LLM code
+
+The LLM path is not confined to one folder — it touches extraction, API,
+QC, and frontend. Full explanation in §3a; this is just the map:
+
+| Location | What's there |
+|---|---|
+| `backend/src/llm/` | The actual extractors: `extract_llm.py` (single-shot), `extract_llm_unitwise.py` (hardened per-band, §3a), `schemas.py` (pydantic validation), `context.py` (GLOBAL CONTEXT/SESSION STATE), `embed_store.py`/`retrieve.py` (Qdrant RAG) |
+| `backend/api/main.py` | `POST /run-upload-llm`, `GET /compare/{sample}` — the two HTTP endpoints that call into `src/llm/` |
+| `backend/api/pipeline_bridge.py` | `run_llm_on_upload()`, `get_compare()` — the glue between the API and `src/llm/`, incl. `sys.path` setup |
+| `backend/src/core/compare_vs_golden.py` | Scores the LLM extractor against golden data field-by-field — source of the accuracy tables in §3a |
+| `backend/qc/llm/validate_llm.py` + `backend/qc/run_qc.py` | Batch QC mode for the LLM path (`--mode b`) |
+| `backend/.env` / `.env.example` | `GROQ_API_KEY`, `GROQ_MODEL` — LLM path config |
+| `frontend/src/components/ParserToggle.jsx` | The deterministic/LLM switch in the UI |
+| `frontend/src/components/SingleLogPanel.jsx`, `ComparePanel.jsx` | Where the toggle is consumed — Single Log mode calls the live LLM endpoint, Compare mode shows a stub (§3a) |
+| `other_AI_methods_tried/` | Earlier, since-abandoned LLM approaches (RAG backend, chunking, fine-tuning) — historical, not part of the live app; see [Evolution of Approach](#2-evolution-of-approach) |
+
 ## 1. Problem statement
 
 Parse decoded UE Capability ASN.1 logs (QCAT format) into structured JSON with
