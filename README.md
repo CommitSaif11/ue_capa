@@ -26,6 +26,53 @@ QC, and frontend. Full explanation in §3a; this is just the map:
 | `frontend/src/components/SingleLogPanel.jsx`, `ComparePanel.jsx` | Where the toggle is consumed — Single Log mode calls the live LLM endpoint, Compare mode shows a stub (§3a) |
 | `other_AI_methods_tried/` | Earlier, since-abandoned LLM approaches (RAG backend, chunking, fine-tuning) — historical, not part of the live app; see [Evolution of Approach](#2-evolution-of-approach) |
 
+### LLM path flowchart
+
+The two live LLM entry points, what each calls, and where the RAG infra fits in
+(optional/best-effort, dashed). Full narrative in §3a; source files in §6.
+
+```mermaid
+flowchart TD
+    U["Uploaded .txt log"] --> SEG["segmenter.py<br/>split into named ASN.1 sections"]
+
+    SEG --> EP1["POST /run-upload-llm"]
+    SEG --> EP2["GET /compare/sample<br/>compare_vs_golden.py"]
+
+    EP1 --> SS["extract_llm.py<br/>single-shot: whole supportedBandListNR<br/>section in one prompt"]
+    EP2 --> UW["extract_llm_unitwise.py<br/>per-band: one prompt per band block"]
+
+    UW --> CTX["context.py<br/>GLOBAL CONTEXT + SESSION STATE"]
+    CTX -.best-effort.-> RET["retrieve.py"]
+    RET -.-> QD[("Qdrant vector DB<br/>ue_sections collection")]
+    QD -.-> EMB["embed_store.py<br/>all-MiniLM-L6-v2 embeddings"]
+    EMB -.-> SEG
+
+    SS --> GROQ1["Groq API<br/>GROQ_MODEL"]
+    UW --> GROQ2["Groq API<br/>GROQ_MODEL"]
+
+    GROQ1 --> PARSE1["Parse JSON response"]
+    GROQ2 --> VAL["schemas.py<br/>strict pydantic validation, extra=forbid"]
+
+    VAL -->|pass| ACC["Accept band block"]
+    VAL -->|fail| REJ["Drop response in full<br/>no partial merge"]
+
+    PARSE1 --> OUT1["NR bands JSON<br/>non-deterministic, NR-only,<br/>no CA / EN-DC"]
+    ACC --> OUT2["NR bands JSON<br/>same limitations, hardened<br/>via honesty rule + context"]
+
+    style OUT1 fill:#fef3c7,stroke:#d97706
+    style OUT2 fill:#fef3c7,stroke:#d97706
+    style REJ fill:#fee2e2,stroke:#dc2626
+    style QD fill:#f1f5f9,stroke:#94a3b8,stroke-dasharray: 5 5
+    style RET fill:#f1f5f9,stroke:#94a3b8,stroke-dasharray: 5 5
+    style EMB fill:#f1f5f9,stroke:#94a3b8,stroke-dasharray: 5 5
+```
+
+`extract_llm.py` (`/run-upload-llm`) never touches Qdrant. `extract_llm_unitwise.py`
+(`/compare/{sample}`) attempts Qdrant retrieval best-effort for GLOBAL CONTEXT only —
+it degrades to no context, not failure, if Qdrant is unavailable. Neither path ever
+resolves `featureSetCombination` references, so neither can produce CA combos or
+EN-DC data — see §3a "Cannot resolve index references."
+
 ## 1. Problem statement
 
 Parse decoded UE Capability ASN.1 logs (QCAT format) into structured JSON with
